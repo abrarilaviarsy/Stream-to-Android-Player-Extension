@@ -112,6 +112,7 @@ let settings = {
   showCopyIcon: true,
   showPlayIcon: true,
   showDownloadIcon: true,
+  videoOnly: true,
   askWhereToSave: false,  // download page: false = straight into the download folder (downloads API, saveAs:false)
   defaultTapAction: 'default', // 'default' will map to 'share' on Android, 'copy' on Desktop
   webPlayerEngine: 'vidstack',

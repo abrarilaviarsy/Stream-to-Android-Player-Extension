@@ -12,6 +12,7 @@ const defaults = {
   showCopyIcon: true,
   showPlayIcon: true,
   showDownloadIcon: true,
+  videoOnly: true,
   defaultTapAction: 'default',
   webPlayerEngine: 'vidstack',
   desktopExternalMethod: 'native',
@@ -48,6 +49,8 @@ const defaults = {
 };
 
 let currentDomain = '';
+let currentSettings = { ...defaults };
+let currentStreamTabId = null;
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
@@ -57,6 +60,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Load settings and platform directly to avoid background script wake-up race conditions
   const storageResult = await browser.storage.local.get('settings');
   const settings = { ...defaults, ...(storageResult.settings || {}) };
+  currentSettings = settings;
   
   let platform = 'win';
   try {
@@ -70,6 +74,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Populate UI
   document.getElementById('toggle-enabled').checked = settings.enabled;
+  document.getElementById('toggle-video-only').checked = settings.videoOnly !== false;
   document.getElementById('toggle-clean-names').checked = settings.cleanNames;
   document.getElementById('max-streams').value = settings.maxStreams;
   document.getElementById('max-streams-value').textContent = settings.maxStreams;
@@ -270,6 +275,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       : await browser.tabs.query({ active: true, currentWindow: true });
     if (tabs[0]) {
       const tab = tabs[0];
+      currentStreamTabId = tab.id;
       const url = new URL(tab.url);
       currentDomain = url.hostname;
       document.getElementById('current-domain').textContent = currentDomain;
@@ -299,6 +305,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Master toggle
   document.getElementById('toggle-enabled').addEventListener('change', (e) => {
     saveSettings({ enabled: e.target.checked });
+  });
+
+  document.getElementById('toggle-video-only').addEventListener('change', e => {
+    currentSettings.videoOnly = e.target.checked;
+    saveSettings({ videoOnly: e.target.checked });
+    if (currentStreamTabId != null) renderStreamList(currentStreamTabId, currentSettings, platform);
   });
 
   // Clean names toggle
@@ -447,9 +459,7 @@ async function renderStreamList(tabId, settings, platform) {
 
   const isAndroid = platform === 'android';
   const chosen = new Map(); // stream.url -> variant url
-  const sorted = StreamShared.sortStreamsByQuality(streams);
-  const primaryStreams = sorted.filter(stream => !StreamShared.isSecondaryStream(stream));
-  const secondaryStreams = sorted.filter(StreamShared.isSecondaryStream);
+  const { visible: visibleStreams, video, secondary } = StreamShared.partitionStreams(streams, settings.videoOnly !== false);
   const renderStream = (stream, isBest) => {
     const effective = () => chosen.get(stream.url) || stream.url;
     const shareable = () => StreamShared.resolveActionUrl(effective(), stream).url;
@@ -458,24 +468,8 @@ async function renderStreamList(tabId, settings, platform) {
       return !!(response && response.success !== false);
     };
     const actions = [{
-      icon: isAndroid ? 'share' : 'external',
-      title: isAndroid ? 'Share / open in player' : 'Open in External Player',
-      onClick: async () => {
-        if (isAndroid) {
-          StreamShared.shareToAndroid(window, shareable(), stream.title || stream.displayName || stream.name, settings.androidPlayer, subtitles[0] && subtitles[0].url);
-          return true;
-        }
-        return viaBackground('openExternalPlayer')();
-      }
-    }, {
-      icon: 'copy',
-      title: 'Copy URL',
-      onClick: async () => {
-        await navigator.clipboard.writeText(shareable());
-        return true;
-      }
-    }, {
       icon: 'play',
+      className: 'is-primary',
       title: 'Play in Browser',
       onClick: viaBackground('openWebPlayer')
     }];
@@ -483,6 +477,24 @@ async function renderStreamList(tabId, settings, platform) {
       icon: 'download',
       title: 'Download as MP4',
       onClick: viaBackground('downloadStream')
+    });
+    actions.push({
+      icon: 'copy',
+      title: 'Copy URL',
+      onClick: async () => {
+        await navigator.clipboard.writeText(shareable());
+        return true;
+      }
+    }, {
+      icon: 'share',
+      title: isAndroid ? 'Share / send' : 'Send to External Player',
+      onClick: async () => {
+        if (isAndroid) {
+          StreamShared.shareToAndroid(window, shareable(), stream.title || stream.displayName || stream.name, settings.androidPlayer, subtitles[0] && subtitles[0].url);
+          return true;
+        }
+        return viaBackground('openExternalPlayer')();
+      }
     });
     const card = StreamShared.createStreamCard(document, stream, {
       best: isBest,
@@ -494,24 +506,24 @@ async function renderStreamList(tabId, settings, platform) {
     return card;
   };
 
-  for (let i = 0; i < primaryStreams.length; i++) {
-    list.appendChild(renderStream(primaryStreams[i], i === 0));
-  }
-  if (!primaryStreams.length) {
+  visibleStreams.forEach(stream => list.appendChild(renderStream(stream, stream === video[0])));
+  if (!visibleStreams.length) {
     const empty = document.createElement('div');
     empty.className = 'stream-empty';
-    empty.textContent = 'No video streams detected on this page yet.';
+    empty.textContent = settings.videoOnly === false
+      ? 'No streams detected on this page yet.'
+      : 'No video streams detected on this page yet.';
     list.appendChild(empty);
   }
-  if (secondaryStreams.length) {
+  if (settings.videoOnly !== false && secondary.length) {
     const details = document.createElement('details');
     details.className = 'secondary-streams';
     const summary = document.createElement('summary');
-    summary.textContent = `Other / Segments (${secondaryStreams.length})`;
+    summary.textContent = `Show audio / segments (${secondary.length})`;
     details.appendChild(summary);
     const secondaryList = document.createElement('div');
     secondaryList.className = 'stream-list secondary-stream-list';
-    for (const stream of secondaryStreams) secondaryList.appendChild(renderStream(stream, false));
+    for (const stream of secondary) secondaryList.appendChild(renderStream(stream, false));
     details.appendChild(secondaryList);
     otherList.appendChild(details);
   }

@@ -72,11 +72,33 @@ test('shared stream sorting prioritizes resolution, then bitrate and stream meta
 test('shared classification separates segments and tiny media fragments from video cards', () => {
   const isSecondary = popupContext.StreamShared.isSecondaryStream;
   assert.equal(isSecondary({ type: 'ts', url: 'https://cdn.test/segment.ts' }), true);
+  assert.equal(isSecondary({ type: 'audio', url: 'https://cdn.test/audio.mp4' }), true);
+  assert.equal(isSecondary({ type: 'direct', mediaType: 'audio', url: 'https://cdn.test/audio.mp4' }), true);
+  assert.equal(isSecondary({ type: 'direct', mediaType: 'subs', url: 'https://cdn.test/cc.vtt' }), true);
+  assert.equal(isSecondary({ type: 'subtitle', url: 'https://cdn.test/cc.vtt' }), true);
   assert.equal(isSecondary({ type: 'video', url: 'https://cdn.test/captions.vtt' }), true);
   assert.equal(isSecondary({ type: 'mp4', url: 'https://cdn.test/a1b2c3d4e5f60718293a4b5c.mp4', title: 'Page title' }), true);
   assert.equal(isSecondary({ type: 'mp4', url: 'https://cdn.test/a1b2c3d4e5f60718293a4b5c.mp4', quality: '1080p' }), false);
-  assert.equal(isSecondary({ type: 'mp4', url: 'https://cdn.test/fragment.mp4', size: 1024 }), true);
+  assert.equal(isSecondary({ type: 'mp4', url: 'https://cdn.test/fragment.mp4', size: 950 * 1024 }), true);
+  assert.equal(isSecondary({ type: 'mp4', url: 'https://cdn.test/fragment.mp4', size: 2 * 1024 * 1024 }), false);
+  assert.equal(isSecondary({ type: 'video', url: 'https://cdn.test/chunk.bin', size: 500 * 1024 }), true);
+  assert.equal(isSecondary({ type: 'm3u8', url: 'https://cdn.test/master.m3u8', size: 500 * 1024 }), false);
+  assert.equal(isSecondary({ type: 'mp4', url: 'https://cdn.test/QwErTy0987asdfGHjkLzXcvBnm123456.mp4' }), true);
   assert.equal(isSecondary({ type: 'mp4', url: 'https://cdn.test/video.mp4' }), false);
+});
+
+test('video-only stream partition defaults to video and can reveal secondary entries', () => {
+  const items = [
+    { type: 'audio', url: 'https://cdn.test/audio.mp4', quality: 'Audio' },
+    { type: 'mp4', url: 'https://cdn.test/video.mp4', quality: '1080p' }
+  ];
+  const partition = popupContext.StreamShared.partitionStreams(items);
+  assert.equal(partition.visible.length, 1);
+  assert.equal(partition.visible[0].quality, '1080p');
+  assert.equal(partition.secondary.length, 1);
+  assert.equal(popupContext.StreamShared.partitionStreams(items, false).visible.length, 2);
+  assert.equal(vm.runInContext('settings.videoOnly', bg), true);
+  assert.equal(vm.runInContext('defaults.videoOnly', popupContext), true);
 });
 
 test('parseM3u8: master playlist yields variants', () => {

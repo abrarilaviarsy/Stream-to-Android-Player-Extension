@@ -14,6 +14,7 @@ const defaultSettings = {
   showCopyIcon: true,
   showPlayIcon: true,
   showDownloadIcon: true,
+  videoOnly: true,
   defaultTapAction: 'default',
   androidPlayer: 'auto',
   buttonVisibility: 'always', // 'always' | 'fade' (translucent when idle) | 'never'
@@ -61,9 +62,7 @@ function effectiveUrl(stream) {
 function updateMenu() {
   const menu = document.getElementById('video-handler-menu') || createStreamMenu();
   menu.replaceChildren();
-  const sorted = StreamShared.sortStreamsByQuality(streams);
-  const primary = sorted.filter(stream => !StreamShared.isSecondaryStream(stream));
-  const secondary = sorted.filter(StreamShared.isSecondaryStream);
+  const { visible: visibleStreams, video, secondary } = StreamShared.partitionStreams(streams, extSettings.videoOnly !== false);
 
   const runBackground = async (type, stream) => {
     const response = await browser.runtime.sendMessage({
@@ -91,20 +90,21 @@ function updateMenu() {
       if (action === 'default') action = extPlatform === 'android' ? 'share' : 'copy';
       return handleAction(action);
     };
-    const actions = [{
-      icon: extPlatform === 'android' ? 'share' : 'external',
-      className: 'v-action-share',
-      title: extPlatform === 'android' ? 'Share' : 'Open in External Player',
-      onClick: () => handleAction(extPlatform === 'android' ? 'share' : 'external')
-    }];
-    if (extSettings.showCopyIcon !== false) actions.push({
-      icon: 'copy', className: 'v-action-copy', title: 'Copy URL', onClick: () => handleAction('copy')
-    });
+    const actions = [];
     if (extSettings.showPlayIcon !== false) actions.push({
-      icon: 'play', className: 'v-action-play', title: 'Play in Browser', onClick: () => handleAction('browser')
+      icon: 'play', className: 'v-action-play is-primary', title: 'Play in Browser', onClick: () => handleAction('browser')
     });
     if (extSettings.showDownloadIcon) actions.push({
       icon: 'download', className: 'v-action-download', title: 'Download as MP4', onClick: () => handleAction('download')
+    });
+    if (extSettings.showCopyIcon !== false) actions.push({
+      icon: 'copy', className: 'v-action-copy', title: 'Copy URL', onClick: () => handleAction('copy')
+    });
+    actions.push({
+      icon: 'share',
+      className: 'v-action-share',
+      title: extPlatform === 'android' ? 'Share / send' : 'Send to External Player',
+      onClick: () => handleAction(extPlatform === 'android' ? 'share' : 'external')
     });
     return StreamShared.createStreamCard(document, stream, {
       best,
@@ -116,8 +116,8 @@ function updateMenu() {
     });
   };
 
-  primary.forEach((stream, index) => menu.appendChild(renderCard(stream, index === 0)));
-  if (secondary.length) {
+  visibleStreams.forEach(stream => menu.appendChild(renderCard(stream, stream === video[0])));
+  if (extSettings.videoOnly !== false && secondary.length) {
     const details = document.createElement('details');
     details.className = 'secondary-streams';
     const summary = document.createElement('summary');

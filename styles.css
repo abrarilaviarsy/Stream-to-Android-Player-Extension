@@ -94,15 +94,9 @@
   opacity: 1 !important;
 }
 
-#video-handler-menu .stream-card-action {
-  flex: 1 1 44px !important;
-  min-width: 44px !important;
-  min-height: 44px !important;
-}
-
 #video-handler-menu .secondary-streams { margin-bottom: 0; }
 
 @media (max-width: 360px) {
   #video-handler-menu { padding: 8px; }
-  #video-handler-menu .stream-card { padding: 11px; }
+  #video-handler-menu .stream-card { padding: 8px; }
 }

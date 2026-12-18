@@ -55,15 +55,29 @@
   function isSecondaryStream(stream) {
     const url = String(stream.url || '').split(/[?#]/, 1)[0].toLowerCase();
     const extension = /\.([a-z0-9]+)$/.exec(url)?.[1] || '';
-    if (['audio', 'ts'].includes(stream.type)) return true;
-    if (['m4s', 'aac', 'vtt', 'srt', 'ass', 'ssa', 'ttml', 'sub'].includes(extension)) return true;
+    const mediaType = String(stream.mediaType || '').toLowerCase();
+    if (['audio', 'subtitle', 'subtitles', 'subs', 'caption', 'captions', 'text'].includes(mediaType)) return true;
+    if (['audio', 'subtitle', 'subtitles', 'caption', 'captions', 'text', 'ts'].includes(String(stream.type || '').toLowerCase())) return true;
+    if (['m4s', 'aac', 'mp3', 'm4a', 'ogg', 'opus', 'vtt', 'srt', 'ass', 'ssa', 'ttml', 'dfxp', 'sub'].includes(extension)) return true;
     const file = url.split('/').pop() || '';
-    const opaqueName = /^(?:[a-f0-9]{24,}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?:\.[a-z0-9]+)?$/i.test(file);
-    const hasVideoMetadata = stream.quality || stream.duration || stream.size || (stream.variants || []).length;
-    const tinySegment = Number(stream.size) > 0 && Number(stream.size) < 128 * 1024 &&
-      !stream.quality && !stream.duration && !(stream.variants || []).length &&
-      /^(?:mp4|m4v|webm)$/.test(extension);
-    return (opaqueName && !hasVideoMetadata) || tinySegment;
+    const opaqueName = /^(?:[a-f0-9]{24,}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|[a-z0-9_-]{32,})(?:\.[a-z0-9]+)?$/i.test(file);
+    const hasVideoMetadata = stream.quality || stream.duration || (stream.variants || []).length;
+    const tinyHash = opaqueName && !hasVideoMetadata && (!Number(stream.size) || Number(stream.size) < 1024 * 1024);
+    const manifestType = ['m3u8', 'hls', 'mpd', 'dash'].includes(String(stream.type || '').toLowerCase());
+    const tinySegment = Number(stream.size) > 0 && Number(stream.size) < 1024 * 1024 &&
+      !stream.quality && !stream.duration && !(stream.variants || []).length && !manifestType;
+    return tinyHash || tinySegment;
+  }
+
+  function partitionStreams(items, videoOnly = true) {
+    const sorted = sortStreamsByQuality(items);
+    const video = sorted.filter(stream => !isSecondaryStream(stream));
+    const secondary = sorted.filter(isSecondaryStream);
+    return {
+      visible: videoOnly ? video : sorted,
+      video,
+      secondary
+    };
   }
 
   function createStreamCard(doc, stream, options = {}) {
@@ -95,17 +109,20 @@
 
     const info = doc.createElement('div');
     info.className = 'stream-card-info';
-    if (options.best) {
-      const best = doc.createElement('span');
-      best.className = 'stream-card-badge best';
-      best.textContent = 'BEST';
-      info.appendChild(best);
-    }
+    const heading = doc.createElement('div');
+    heading.className = 'stream-card-heading';
     const name = doc.createElement('span');
     name.className = 'stream-card-name';
     name.textContent = stream.displayName || stream.name || stream.type || 'Stream';
     name.title = stream.url || '';
-    info.appendChild(name);
+    heading.appendChild(name);
+    if (options.best) {
+      const best = doc.createElement('span');
+      best.className = 'stream-card-badge best';
+      best.textContent = 'BEST';
+      heading.appendChild(best);
+    }
+    info.appendChild(heading);
     const subtitle = options.subtitle || stream.title || stream.pageTitle || '';
     if (subtitle) {
       const title = doc.createElement('span');
@@ -632,7 +649,7 @@
 
   root.StreamShared = {
     ANDROID_PLAYERS, formatDuration, formatSize, buildAndroidIntent, launchAndroidIntent, shareToAndroid, resolveActionUrl, addMissingQuery,
-    STREAM_ACTION_ICONS, sortStreamsByQuality, isSecondaryStream, createStreamCard,
+    STREAM_ACTION_ICONS, sortStreamsByQuality, isSecondaryStream, partitionStreams, createStreamCard,
     parseDomainRule, matchesDomainRule, matchesDomainList, validateDomainList,
     parseCustomPatterns, compileCustomPatterns, matchCustomPattern,
     cleanPageTitle, levenshtein,
