@@ -21,8 +21,50 @@
     download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M5 17v3h14v-3"/></svg>',
     copy: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>',
     share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
-    external: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>'
+    external: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>',
+    more: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
   };
+
+  function streamFormatLabel(stream) {
+    const t = String(stream.type || '').toLowerCase();
+    if (t === 'm3u8' || t === 'hls') return 'HLS';
+    if (t === 'mpd' || t === 'dash') return 'DASH';
+    if (t === 'mp4') return 'MP4';
+    if (t === 'ts') return 'TS';
+    if (t === 'audio') return 'AUDIO';
+    if (t === 'video') return 'VIDEO';
+    return t ? t.toUpperCase() : 'STREAM';
+  }
+
+  function collectStreamFilters(items) {
+    const chips = [{ id: 'all', label: 'All' }];
+    const has = (id, label, pred) => {
+      if (items.some(pred) && !chips.some(c => c.id === id)) chips.push({ id, label });
+    };
+    has('q:1080', '1080p+', s => streamResolution(s) >= 1080);
+    has('q:720', '720p', s => {
+      const r = streamResolution(s);
+      return r >= 720 && r < 1080;
+    });
+    has('f:hls', 'HLS', s => streamFormatLabel(s) === 'HLS');
+    has('f:dash', 'DASH', s => streamFormatLabel(s) === 'DASH');
+    has('f:mp4', 'MP4', s => streamFormatLabel(s) === 'MP4');
+    return chips;
+  }
+
+  function streamMatchesFilter(stream, filterId) {
+    if (!filterId || filterId === 'all') return true;
+    if (filterId === 'q:1080') return streamResolution(stream) >= 1080;
+    if (filterId === 'q:720') {
+      const r = streamResolution(stream);
+      return r >= 720 && r < 1080;
+    }
+    if (filterId === 'f:hls') return streamFormatLabel(stream) === 'HLS';
+    if (filterId === 'f:dash') return streamFormatLabel(stream) === 'DASH';
+    if (filterId === 'f:mp4') return streamFormatLabel(stream) === 'MP4';
+    return true;
+  }
 
   function streamResolution(item) {
     const heightOf = label => {
@@ -93,19 +135,47 @@
       });
     }
 
+    const thumb = doc.createElement('div');
+    thumb.className = 'stream-card-thumb';
+    const thumbUrl = stream.thumbnail || stream.poster || '';
+    if (thumbUrl) {
+      const img = doc.createElement('img');
+      img.src = thumbUrl;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.addEventListener('error', () => { img.remove(); }, { once: true });
+      thumb.appendChild(img);
+    } else {
+      const fmtTag = doc.createElement('span');
+      fmtTag.className = 'stream-card-thumb-label';
+      fmtTag.textContent = streamFormatLabel(stream);
+      thumb.appendChild(fmtTag);
+    }
+    const durText = stream.duration ? formatDuration(stream.duration) : '';
+    if (durText) {
+      const durBadge = doc.createElement('span');
+      durBadge.className = 'stream-card-duration';
+      durBadge.textContent = durText;
+      thumb.appendChild(durBadge);
+    }
+    card.appendChild(thumb);
+
     const info = doc.createElement('div');
     info.className = 'stream-card-info';
+    const titleRow = doc.createElement('div');
+    titleRow.className = 'stream-card-name-row';
     if (options.best) {
       const best = doc.createElement('span');
       best.className = 'stream-card-badge best';
       best.textContent = 'BEST';
-      info.appendChild(best);
+      titleRow.appendChild(best);
     }
     const name = doc.createElement('span');
     name.className = 'stream-card-name';
     name.textContent = stream.displayName || stream.name || stream.type || 'Stream';
     name.title = stream.url || '';
-    info.appendChild(name);
+    titleRow.appendChild(name);
+    info.appendChild(titleRow);
     const subtitle = options.subtitle || stream.title || stream.pageTitle || '';
     if (subtitle) {
       const title = doc.createElement('span');
@@ -124,8 +194,8 @@
       meta.appendChild(badge);
     };
     if (stream.quality) addBadge('quality', stream.quality);
-    if (stream.duration) addBadge('duration', formatDuration(stream.duration));
-    else if (stream.size) addBadge('duration', formatSize(stream.size));
+    if (!durText && stream.size) addBadge('duration', formatSize(stream.size));
+    else if (durText && stream.size) addBadge('size', formatSize(stream.size));
     if (stream.drm || stream.encryption) {
       const drmTitle = stream.drm
         ? `Protected (${stream.encryption || 'DRM'}): cannot be downloaded or played here`
@@ -160,15 +230,21 @@
 
     const actions = doc.createElement('div');
     actions.className = 'stream-card-actions';
-    for (const action of options.actions || []) {
-      const button = doc.createElement('button');
-      button.type = 'button';
-      button.className = `stream-card-action ${action.className || ''}`.trim();
-      button.title = action.title;
-      button.setAttribute('aria-label', action.title);
-      button.innerHTML = STREAM_ACTION_ICONS[action.icon] || '';
+    const rawActions = options.actions || [];
+    const primaryAction = rawActions.find(a => a.icon === 'play') || null;
+    const downloadAction = rawActions.find(a => a.icon === 'download') || null;
+    const secondaryActions = rawActions.filter(a => a !== primaryAction && a !== downloadAction);
+
+    const closeAllMoreMenus = () => {
+      doc.querySelectorAll('.stream-card-more-menu').forEach(el => { el.hidden = true; });
+      doc.querySelectorAll('.stream-card-more-btn').forEach(el => el.setAttribute('aria-expanded', 'false'));
+      doc.querySelectorAll('.stream-card.has-open-menu').forEach(el => el.classList.remove('has-open-menu'));
+    };
+
+    const bindActionButton = (button, action) => {
       button.addEventListener('click', event => {
         event.stopPropagation();
+        closeAllMoreMenus();
         button.disabled = true;
         button.dataset.state = 'pending';
         Promise.resolve().then(() => action.onClick ? action.onClick(button, event) : false).then(success => {
@@ -185,8 +261,65 @@
           }, 1200);
         });
       });
-      actions.appendChild(button);
+    };
+
+    const makeIconButton = (action, extraClass = '') => {
+      const button = doc.createElement('button');
+      button.type = 'button';
+      button.className = `stream-card-action ${action.className || ''} ${extraClass}`.trim();
+      button.title = action.title;
+      button.setAttribute('aria-label', action.title);
+      button.dataset.action = action.icon || '';
+      button.innerHTML = STREAM_ACTION_ICONS[action.icon] || '';
+      bindActionButton(button, action);
+      return button;
+    };
+
+    if (primaryAction) actions.appendChild(makeIconButton(primaryAction, 'is-primary'));
+    if (downloadAction) actions.appendChild(makeIconButton(downloadAction, 'is-secondary'));
+
+    if (secondaryActions.length === 1) {
+      actions.appendChild(makeIconButton(secondaryActions[0], 'is-secondary'));
+    } else if (secondaryActions.length > 1) {
+      const moreWrap = doc.createElement('div');
+      moreWrap.className = 'stream-card-more-wrap';
+      const moreBtn = doc.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'stream-card-action stream-card-more-btn';
+      moreBtn.title = 'More actions';
+      moreBtn.setAttribute('aria-label', 'More actions');
+      moreBtn.setAttribute('aria-expanded', 'false');
+      moreBtn.innerHTML = STREAM_ACTION_ICONS.more;
+      const moreMenu = doc.createElement('div');
+      moreMenu.className = 'stream-card-more-menu';
+      moreMenu.hidden = true;
+      for (const act of secondaryActions) {
+        const item = doc.createElement('button');
+        item.type = 'button';
+        item.className = `stream-card-more-item ${act.className || ''}`.trim();
+        item.setAttribute('aria-label', act.title);
+        item.innerHTML = `${STREAM_ACTION_ICONS[act.icon] || ''}<span></span>`;
+        item.querySelector('span').textContent = act.title;
+        item.addEventListener('click', event => {
+          event.stopPropagation();
+          closeAllMoreMenus();
+          Promise.resolve().then(() => act.onClick ? act.onClick(item, event) : false).catch(() => {});
+        });
+        moreMenu.appendChild(item);
+      }
+      moreBtn.addEventListener('click', event => {
+        event.stopPropagation();
+        const opening = moreMenu.hidden;
+        closeAllMoreMenus();
+        moreMenu.hidden = !opening;
+        moreBtn.setAttribute('aria-expanded', String(opening));
+        card.classList.toggle('has-open-menu', opening);
+      });
+      moreWrap.appendChild(moreBtn);
+      moreWrap.appendChild(moreMenu);
+      actions.appendChild(moreWrap);
     }
+
     if (actions.childElementCount) card.appendChild(actions);
     return card;
   }
@@ -633,6 +766,7 @@
   root.StreamShared = {
     ANDROID_PLAYERS, formatDuration, formatSize, buildAndroidIntent, launchAndroidIntent, shareToAndroid, resolveActionUrl, addMissingQuery,
     STREAM_ACTION_ICONS, sortStreamsByQuality, isSecondaryStream, createStreamCard,
+    streamFormatLabel, collectStreamFilters, streamMatchesFilter,
     parseDomainRule, matchesDomainRule, matchesDomainList, validateDomainList,
     parseCustomPatterns, compileCustomPatterns, matchCustomPattern,
     cleanPageTitle, levenshtein,

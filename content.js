@@ -58,12 +58,30 @@ function effectiveUrl(stream) {
   return selectedVariants.get(stream.url) || stream.url;
 }
 
+let activeOverlayFilter = 'all';
+
 function updateMenu() {
   const menu = document.getElementById('video-handler-menu') || createStreamMenu();
   menu.replaceChildren();
   const sorted = StreamShared.sortStreamsByQuality(streams);
   const primary = sorted.filter(stream => !StreamShared.isSecondaryStream(stream));
   const secondary = sorted.filter(StreamShared.isSecondaryStream);
+
+  // Compact overlay header
+  const header = document.createElement('div');
+  header.className = 'overlay-header';
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'overlay-header-left';
+  const titleEl = document.createElement('span');
+  titleEl.className = 'overlay-title';
+  titleEl.textContent = 'Detected Streams';
+  const countEl = document.createElement('span');
+  countEl.className = 'stream-count';
+  countEl.textContent = `${streams.length}`;
+  titleWrap.appendChild(titleEl);
+  titleWrap.appendChild(countEl);
+  header.appendChild(titleWrap);
+  menu.appendChild(header);
 
   const runBackground = async (type, stream) => {
     const response = await browser.runtime.sendMessage({
@@ -116,19 +134,62 @@ function updateMenu() {
     });
   };
 
-  primary.forEach((stream, index) => menu.appendChild(renderCard(stream, index === 0)));
-  if (secondary.length) {
-    const details = document.createElement('details');
-    details.className = 'secondary-streams';
-    const summary = document.createElement('summary');
-    summary.textContent = `Other / Segments (${secondary.length})`;
-    details.appendChild(summary);
-    const list = document.createElement('div');
-    list.className = 'secondary-stream-list';
-    secondary.forEach(stream => list.appendChild(renderCard(stream, false)));
-    details.appendChild(list);
-    menu.appendChild(details);
+  // Filter chips
+  const chips = StreamShared.collectStreamFilters(sorted);
+  if (!chips.some(c => c.id === activeOverlayFilter)) activeOverlayFilter = 'all';
+  const chipsBar = document.createElement('div');
+  chipsBar.className = 'stream-filter-chips overlay-chips';
+  chipsBar.hidden = chips.length <= 1;
+
+  const listWrap = document.createElement('div');
+  listWrap.className = 'overlay-stream-list';
+
+  const renderOverlayList = () => {
+    listWrap.replaceChildren();
+    const filteredPrimary = primary.filter(s => StreamShared.streamMatchesFilter(s, activeOverlayFilter));
+    const filteredSecondary = secondary.filter(s => StreamShared.streamMatchesFilter(s, activeOverlayFilter));
+    filteredPrimary.forEach((stream, index) => listWrap.appendChild(renderCard(stream, index === 0 && activeOverlayFilter === 'all')));
+    if (!filteredPrimary.length && !filteredSecondary.length) {
+      const empty = document.createElement('div');
+      empty.className = 'stream-empty';
+      empty.textContent = 'No streams match this filter.';
+      listWrap.appendChild(empty);
+    }
+    if (filteredSecondary.length) {
+      const details = document.createElement('details');
+      details.className = 'secondary-streams';
+      const summary = document.createElement('summary');
+      summary.textContent = `Other / Segments (${filteredSecondary.length})`;
+      details.appendChild(summary);
+      const list = document.createElement('div');
+      list.className = 'secondary-stream-list';
+      filteredSecondary.forEach(stream => list.appendChild(renderCard(stream, false)));
+      details.appendChild(list);
+      listWrap.appendChild(details);
+    }
+  };
+
+  for (const chip of chips) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'filter-chip';
+    btn.textContent = chip.label;
+    btn.dataset.filter = chip.id;
+    btn.setAttribute('aria-pressed', String(chip.id === activeOverlayFilter));
+    btn.addEventListener('click', event => {
+      event.stopPropagation();
+      activeOverlayFilter = chip.id;
+      for (const el of chipsBar.querySelectorAll('.filter-chip')) {
+        el.setAttribute('aria-pressed', String(el.dataset.filter === activeOverlayFilter));
+      }
+      renderOverlayList();
+    });
+    chipsBar.appendChild(btn);
   }
+  menu.appendChild(chipsBar);
+  menu.appendChild(listWrap);
+
+  renderOverlayList();
 }
 
 function applyRuntimeState(response = {}) {
@@ -218,7 +279,8 @@ function positionMenu() {
   const edgeRight = safe.right + BUTTON_MARGIN;
   const openUp = rect.top + rect.height / 2 > height / 2;
   const space = openUp ? rect.top - gap - verticalEdge : height - rect.bottom - gap - verticalEdge;
-  menu.style.maxHeight = `${Math.max(120, Math.min(350, space))}px`;
+  const cap = menu.classList.contains('is-expanded') ? 560 : 380;
+  menu.style.maxHeight = `${Math.max(120, Math.min(cap, space))}px`;
   if (openUp) {
     menu.style.top = 'auto';
     menu.style.bottom = `${height - rect.top + gap}px`;
@@ -235,14 +297,21 @@ function positionMenu() {
   }
 }
 
+function closeMoreMenus(root = document) {
+  root.querySelectorAll('.stream-card-more-menu').forEach(el => { el.hidden = true; });
+  root.querySelectorAll('.stream-card-more-btn').forEach(el => el.setAttribute('aria-expanded', 'false'));
+  root.querySelectorAll('.stream-card.has-open-menu').forEach(el => el.classList.remove('has-open-menu'));
+}
+
 function toggleMenu() {
   const menu = document.getElementById('video-handler-menu');
   if (!menu) return;
-  const opening = menu.style.display === 'none';
-  menu.style.display = opening ? 'block' : 'none';
+  const isClosed = menu.style.display === 'none' || window.getComputedStyle(menu).display === 'none';
+  if (!isClosed) closeMoreMenus(menu);
+  menu.style.display = isClosed ? 'flex' : 'none';
   const button = document.getElementById('video-handler-button');
-  if (button) button.setAttribute('aria-expanded', String(opening));
-  if (opening) positionMenu();
+  if (button) button.setAttribute('aria-expanded', String(isClosed));
+  if (isClosed) positionMenu();
   wakeButton();
 }
 
@@ -281,7 +350,10 @@ function updateButtonVisibility() {
   button.style.display = hidden ? 'none' : 'flex';
   if (hidden) {
     const menu = document.getElementById('video-handler-menu');
-    if (menu) menu.style.display = 'none';
+    if (menu) {
+      closeMoreMenus(menu);
+      menu.style.display = 'none';
+    }
     button.setAttribute('aria-expanded', 'false');
   } else {
     applyButtonPosition(button);
@@ -305,7 +377,10 @@ function setupButtonDrag(button) {
     drag.active = true;
     button.classList.add('v-dragging');
     const menu = document.getElementById('video-handler-menu');
-    if (menu) menu.style.display = 'none';
+    if (menu) {
+      closeMoreMenus(menu);
+      menu.style.display = 'none';
+    }
     button.setAttribute('aria-expanded', 'false');
     if (navigator.vibrate && drag.type === 'touch') navigator.vibrate(15);
   };

@@ -430,14 +430,38 @@ async function initButtonPositionControls() {
 // ─── Stream list for the current tab ─────────────────────────────────────────
 
 async function renderStreamList(tabId, settings, platform) {
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.stream-card-more-menu').forEach(el => { el.hidden = true; });
+    document.querySelectorAll('.stream-card-more-btn').forEach(el => el.setAttribute('aria-expanded', 'false'));
+    document.querySelectorAll('.stream-card.has-open-menu').forEach(el => el.classList.remove('has-open-menu'));
+  });
+
+  const settingsBtn = document.getElementById('btn-settings');
+  if (settingsBtn) {
+    settingsBtn.addEventListener('click', () => {
+      const streamsTab = document.getElementById('tab-streams');
+      const playerTab = document.getElementById('tab-player');
+      const target = streamsTab.getAttribute('aria-selected') === 'true' ? playerTab : streamsTab;
+      if (target) target.click();
+    });
+  }
+
   const list = document.getElementById('stream-list');
   const otherList = document.getElementById('other-streams');
+  const chipsEl = document.getElementById('stream-filter-chips');
+  const scrollWrap = document.getElementById('stream-list-scroll');
+  const footerEl = document.getElementById('stream-sticky-footer');
+  const viewAllBtn = document.getElementById('btn-view-all');
+  const playNewestBtn = document.getElementById('btn-play-newest');
   list.replaceChildren();
   otherList.replaceChildren();
+  if (chipsEl) chipsEl.replaceChildren();
   const res = await browser.runtime.sendMessage({ type: 'getStreams', tabId }).catch(() => null);
   const streams = (res && res.streams) || [];
   const subtitles = (res && res.subtitles) || [];
   if (streams.length === 0) {
+    if (chipsEl) chipsEl.hidden = true;
+    if (footerEl) footerEl.hidden = true;
     const empty = document.createElement('div');
     empty.className = 'stream-empty';
     empty.textContent = 'No streams detected on this page yet.';
@@ -450,6 +474,8 @@ async function renderStreamList(tabId, settings, platform) {
   const sorted = StreamShared.sortStreamsByQuality(streams);
   const primaryStreams = sorted.filter(stream => !StreamShared.isSecondaryStream(stream));
   const secondaryStreams = sorted.filter(StreamShared.isSecondaryStream);
+  let activeFilter = 'all';
+
   const renderStream = (stream, isBest) => {
     const effective = () => chosen.get(stream.url) || stream.url;
     const shareable = () => StreamShared.resolveActionUrl(effective(), stream).url;
@@ -484,37 +510,90 @@ async function renderStreamList(tabId, settings, platform) {
       title: 'Download as MP4',
       onClick: viaBackground('downloadStream')
     });
-    const card = StreamShared.createStreamCard(document, stream, {
+    return StreamShared.createStreamCard(document, stream, {
       best: isBest,
       subtitles,
       selectedVariant: chosen.get(stream.url),
       onVariantChange: url => url ? chosen.set(stream.url, url) : chosen.delete(stream.url),
       actions
     });
-    return card;
   };
 
-  for (let i = 0; i < primaryStreams.length; i++) {
-    list.appendChild(renderStream(primaryStreams[i], i === 0));
+  const renderFiltered = () => {
+    list.replaceChildren();
+    otherList.replaceChildren();
+    const filteredPrimary = primaryStreams.filter(s => StreamShared.streamMatchesFilter(s, activeFilter));
+    const filteredSecondary = secondaryStreams.filter(s => StreamShared.streamMatchesFilter(s, activeFilter));
+    for (let i = 0; i < filteredPrimary.length; i++) {
+      list.appendChild(renderStream(filteredPrimary[i], i === 0 && activeFilter === 'all'));
+    }
+    if (!filteredPrimary.length) {
+      const empty = document.createElement('div');
+      empty.className = 'stream-empty';
+      empty.textContent = activeFilter === 'all'
+        ? 'No video streams detected on this page yet.'
+        : 'No streams match this filter.';
+      list.appendChild(empty);
+    }
+    if (filteredSecondary.length) {
+      const details = document.createElement('details');
+      details.className = 'secondary-streams';
+      const summary = document.createElement('summary');
+      summary.textContent = `Other / Segments (${filteredSecondary.length})`;
+      details.appendChild(summary);
+      const secondaryList = document.createElement('div');
+      secondaryList.className = 'stream-list secondary-stream-list';
+      for (const stream of filteredSecondary) secondaryList.appendChild(renderStream(stream, false));
+      details.appendChild(secondaryList);
+      otherList.appendChild(details);
+    }
+  };
+
+  const chips = StreamShared.collectStreamFilters(sorted);
+  if (chipsEl && chips.length > 1) {
+    chipsEl.hidden = false;
+    for (const chip of chips) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'filter-chip';
+      btn.textContent = chip.label;
+      btn.dataset.filter = chip.id;
+      btn.setAttribute('aria-pressed', String(chip.id === activeFilter));
+      btn.addEventListener('click', () => {
+        activeFilter = chip.id;
+        for (const el of chipsEl.querySelectorAll('.filter-chip')) {
+          el.setAttribute('aria-pressed', String(el.dataset.filter === activeFilter));
+        }
+        renderFiltered();
+      });
+      chipsEl.appendChild(btn);
+    }
+  } else if (chipsEl) {
+    chipsEl.hidden = true;
   }
-  if (!primaryStreams.length) {
-    const empty = document.createElement('div');
-    empty.className = 'stream-empty';
-    empty.textContent = 'No video streams detected on this page yet.';
-    list.appendChild(empty);
+
+  if (footerEl) {
+    footerEl.hidden = false;
+    if (viewAllBtn && scrollWrap) {
+      viewAllBtn.onclick = () => {
+        const expanded = scrollWrap.classList.toggle('is-expanded');
+        viewAllBtn.textContent = expanded ? 'Compact View' : 'View All Streams';
+        const sec = otherList.querySelector('details.secondary-streams');
+        if (sec && expanded) sec.open = true;
+      };
+    }
+    if (playNewestBtn) {
+      const newest = streams[streams.length - 1] || primaryStreams[0] || sorted[0];
+      playNewestBtn.disabled = !newest;
+      playNewestBtn.onclick = async () => {
+        if (!newest) return;
+        const effective = chosen.get(newest.url) || newest.url;
+        await browser.runtime.sendMessage({ type: 'openWebPlayer', tabId, url: effective, streamUrl: newest.url });
+      };
+    }
   }
-  if (secondaryStreams.length) {
-    const details = document.createElement('details');
-    details.className = 'secondary-streams';
-    const summary = document.createElement('summary');
-    summary.textContent = `Other / Segments (${secondaryStreams.length})`;
-    details.appendChild(summary);
-    const secondaryList = document.createElement('div');
-    secondaryList.className = 'stream-list secondary-stream-list';
-    for (const stream of secondaryStreams) secondaryList.appendChild(renderStream(stream, false));
-    details.appendChild(secondaryList);
-    otherList.appendChild(details);
-  }
+
+  renderFiltered();
 }
 
 // ─── Tabs ─────────────────────────────────────────────────────────────────────

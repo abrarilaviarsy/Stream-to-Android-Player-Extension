@@ -12,7 +12,7 @@
   border: 1px solid var(--stream-accent-border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 8px 26px rgba(0,0,0,0.42);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
   color: var(--stream-accent);
   cursor: grab;
   touch-action: none;
@@ -32,7 +32,7 @@
 }
 
 #video-handler-button:hover {
-  border-color: rgba(155,140,255,0.55);
+  border-color: rgba(124, 111, 246, 0.6);
   background: var(--surface-raised);
   opacity: 1;
   transform: scale(1.04);
@@ -57,32 +57,86 @@
 #video-handler-menu {
   position: fixed !important;
   z-index: 999998 !important;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box !important;
-  width: min(360px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
+  width: min(392px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))) !important;
   min-width: 0 !important;
   max-width: 100vw !important;
-  max-height: 350px;
-  padding: 10px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  border: 1px solid rgba(255,255,255,0.08);
+  max-height: 380px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.12);
   border-radius: 16px;
-  background: var(--stream-overlay);
+  background: #FFFFFF !important;
   box-shadow: var(--stream-shadow);
-  color: #E8EDF7;
+  color: #0F172A !important;
+  color-scheme: light;
   font-family: 'Plus Jakarta Sans', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 14px;
-  line-height: 1.45;
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  scrollbar-color: rgba(255,255,255,0.18) transparent;
+  font-size: 13px;
+  line-height: 1.4;
 }
 
-#video-handler-menu::-webkit-scrollbar { width: 4px; }
-#video-handler-menu::-webkit-scrollbar-track { background: transparent; }
-#video-handler-menu::-webkit-scrollbar-thumb {
+#video-handler-menu .overlay-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 6px;
+  flex-shrink: 0;
+}
+
+#video-handler-menu .overlay-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#video-handler-menu .overlay-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--stream-text);
+}
+
+#video-handler-menu .stream-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--stream-accent-border);
+  background: rgba(91, 78, 230, 0.1);
+  color: var(--stream-accent);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+#video-handler-menu .overlay-chips {
+  padding: 2px 12px 8px;
+  flex-shrink: 0;
+  background: #FFFFFF;
+  border-bottom: 1px solid var(--hairline);
+}
+
+#video-handler-menu .overlay-stream-list {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: 270px;
+  overscroll-behavior: contain;
+  background: #F8FAFC;
+  scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
+}
+
+#video-handler-menu.is-expanded .overlay-stream-list {
+  max-height: 440px;
+}
+
+#video-handler-menu .overlay-stream-list::-webkit-scrollbar { width: 4px; }
+#video-handler-menu .overlay-stream-list::-webkit-scrollbar-track { background: transparent; }
+#video-handler-menu .overlay-stream-list::-webkit-scrollbar-thumb {
   border-radius: 4px;
-  background: rgba(255,255,255,0.15);
+  background: rgba(15, 23, 42, 0.2);
 }
 
 #video-handler-menu .stream-card {
@@ -94,15 +148,16 @@
   opacity: 1 !important;
 }
 
-#video-handler-menu .stream-card-action {
-  flex: 1 1 44px !important;
-  min-width: 44px !important;
-  min-height: 44px !important;
-}
-
 #video-handler-menu .secondary-streams { margin-bottom: 0; }
 
-@media (max-width: 360px) {
-  #video-handler-menu { padding: 8px; }
-  #video-handler-menu .stream-card { padding: 11px; }
+@media (max-width: 480px) {
+  #video-handler-menu {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 10px !important;
+    top: auto !important;
+    width: auto !important;
+    max-height: 65vh !important;
+    border-radius: 18px;
+  }
 }
