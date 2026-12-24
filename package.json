@@ -1,6 +1,6 @@
 {
   "name": "stream-to-android-player-extension",
-  "version": "2.2",
+  "version": "2.4",
   "description": "Browser extension (Chrome/Edge/Firefox, desktop + Android) that detects streaming videos and sends them to an external player.",
   "main": "background.js",
   "scripts": {
