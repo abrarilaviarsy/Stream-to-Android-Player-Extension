@@ -418,7 +418,7 @@ body {
   overflow-x: hidden;
   padding-right: 2px;
   overscroll-behavior: contain;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: rgba(15, 23, 42, 0.2) transparent;
 }
 .stream-list-scroll.is-expanded {
   max-height: 520px;
@@ -427,7 +427,7 @@ body {
 .stream-list-scroll::-webkit-scrollbar-track { background: transparent; }
 .stream-list-scroll::-webkit-scrollbar-thumb {
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.2);
 }
 
 .local-file-btn {
@@ -438,40 +438,53 @@ body {
   min-width: 0;
   font-size: 16px;
   letter-spacing: -0.02em;
+  color: var(--stream-text);
 }
 
 .stream-count {
   flex: 0 0 auto;
-  border: 1px solid rgba(155,140,255,0.24);
-  background: rgba(155,140,255,0.12);
-  color: #C0B7FF;
+  border: 1px solid var(--stream-accent-border);
+  background: rgba(91, 78, 230, 0.1);
+  color: var(--stream-accent);
   border-radius: 999px;
   padding: 4px 9px;
   font-variant-numeric: tabular-nums;
 }
 
 .tabs {
-  gap: 3px;
+  gap: 2px;
   margin: 0 -14px 14px;
-  padding: 0 8px;
+  padding: 0 10px;
   background: var(--stream-bg);
   border-bottom-color: var(--hairline);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+.tabs::-webkit-scrollbar { display: none; }
 
 .tab {
-  padding: 9px 2px 8px;
+  flex: 1 0 auto;
+  padding: 9px 10px 8px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 12.5px;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.tab:hover {
+  color: var(--stream-text);
 }
 
 .tab[aria-selected="true"] {
-  color: #C0B7FF;
+  color: var(--stream-accent);
   border-bottom-color: var(--accent);
 }
 
 .tab:focus-visible,
 summary:focus-visible {
-  outline: 2px solid rgba(155,140,255,0.72);
+  outline: 2px solid var(--stream-focus);
   outline-offset: 2px;
 }
 
@@ -480,40 +493,111 @@ summary:focus-visible {
   border-bottom-color: var(--hairline);
 }
 
-.setting-title { color: #E8EDF7; }
+.setting-title { color: var(--stream-text); }
 .setting-desc, .stream-empty { color: var(--muted); }
-.setting-value { color: #C0B7FF; }
+.setting-value { color: var(--stream-accent); }
 
-.toggle-slider { background: #2A3040; }
-.toggle-slider::before { background: #8992A5; }
-.toggle input:checked + .toggle-slider { background: rgba(155,140,255,0.32); }
-.toggle input:checked + .toggle-slider::before { background: #B5A9FF; }
+.toggle-slider { background: #CBD5E1; }
+.toggle-slider::before {
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+}
+.toggle input:checked + .toggle-slider { background: rgba(91, 78, 230, 0.3); }
+.toggle input:checked + .toggle-slider::before { background: var(--accent); }
 
-.slider { background: #2A3040; }
+.slider { background: #CBD5E1; }
 .slider::-webkit-slider-thumb,
-.slider::-moz-range-thumb { background: #A99CFF; }
+.slider::-moz-range-thumb { background: var(--accent); }
 
 .select-dropdown, .text-input, .domain-list {
   min-width: 0;
   background: var(--surface);
   border-color: var(--hairline);
   border-radius: 10px;
-  color: #E8EDF7;
+  color: var(--stream-text);
 }
 
-.select-dropdown option { background: var(--surface); }
-.select-dropdown:focus, .text-input:focus, .domain-list:focus { border-color: rgba(155,140,255,0.64); }
+.select-dropdown option {
+  background: var(--surface);
+  color: var(--stream-text);
+}
+.select-dropdown:focus, .text-input:focus, .domain-list:focus { border-color: var(--stream-focus); }
+.domain-list::placeholder { color: var(--muted); }
 
 .save-btn {
-  border: 1px solid rgba(184,174,255,0.28);
+  border: 1px solid var(--accent);
   border-radius: 12px;
-  background: #8F80F2;
-  color: #100E1B;
-  font-weight: 650;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-weight: 600;
 }
 
-.save-btn:hover { background: #A99CFF; }
-.save-btn.saved { background: #6356B8; color: #fff; }
+.save-btn:hover { background: var(--accent-hover); }
+.save-btn.saved { background: #16A34A; border-color: #16A34A; color: #FFFFFF; }
+
+.list-error { color: #DC2626; }
+.list-error.ok { color: #15803D; }
+
+/* Inline audio effects panel (light theme override inside popup) */
+.sap-audio-menu.sap-audio-inline {
+  position: static;
+  width: 100%;
+  max-height: none;
+  margin-top: 8px;
+  padding: 12px;
+  background: var(--surface);
+  color: var(--stream-text);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.sap-audio-inline .sap-audio-head strong { color: var(--stream-text); }
+.sap-audio-inline .sap-audio-status { color: #15803D; }
+.sap-audio-inline .sap-audio-preset {
+  border-color: var(--hairline);
+  background: var(--surface-raised);
+  color: var(--stream-text);
+}
+.sap-audio-inline .sap-audio-preset:hover {
+  border-color: var(--stream-accent-border);
+  background: rgba(91, 78, 230, 0.08);
+  color: var(--stream-text);
+}
+.sap-audio-inline .sap-audio-preset[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+.sap-audio-inline .sap-audio-preset[data-changed="true"] {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+.sap-audio-inline .sap-audio-act {
+  border-color: var(--hairline);
+  background: var(--surface-raised);
+  color: var(--stream-text);
+}
+.sap-audio-inline .sap-audio-act:hover {
+  border-color: var(--stream-accent-border);
+  background: rgba(91, 78, 230, 0.08);
+}
+.sap-audio-inline .sap-audio-act.sap-audio-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+}
+.sap-audio-inline .sap-audio-name-input {
+  border-color: var(--hairline);
+  background: var(--surface-raised);
+  color: var(--stream-text);
+}
+.sap-audio-inline .sap-audio-error { color: #DC2626; }
+.sap-audio-inline .sap-audio-hint { color: var(--muted); }
+.sap-audio-inline .sap-audio-row span { color: var(--stream-text); }
+.sap-audio-inline .sap-audio-row output { color: var(--stream-accent); }
+.sap-audio-inline .sap-audio-row input[type="range"] { accent-color: var(--accent); }
+.sap-audio-inline .sap-audio-check { color: var(--stream-text); }
+.sap-audio-inline .sap-audio-check input { accent-color: var(--accent); }
 
 .stream-list {
   display: grid;
@@ -526,8 +610,8 @@ summary:focus-visible {
   font-size: 13px;
 }
 
-.popup-footer { color: rgba(232,237,247,0.34); }
+.popup-footer { color: var(--muted); }
 
 @media (pointer: coarse) {
-  .tab { font-size: 12px; }
+  .tab { font-size: 13px; padding: 9px 11px 8px; }
 }
